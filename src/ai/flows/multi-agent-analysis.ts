@@ -94,21 +94,22 @@ const multiAgentAnalysisFlow = ai.defineFlow(
     const agent3Promise = agentPrompt(input);
     const agent4Promise = agentPrompt(input);
 
-    const [agent1, agent2, agent3, agent4] = await Promise.all([
+    const agentResponses = await Promise.all([
       agent1Promise,
       agent2Promise,
       agent3Promise,
       agent4Promise,
     ]);
 
-    // Cross-review the agents' results
-    const agentAnalyses = [
-      agent1.output!,
-      agent2.output!,
-      agent3.output!,
-      agent4.output!,
-    ];
+    // Cross-review the agents' results, filtering out any nulls
+    const agentAnalyses = agentResponses
+      .map(response => response.output)
+      .filter((output): output is string => output !== null);
 
+    if (agentAnalyses.length === 0) {
+      throw new Error('All AI agents failed to provide an analysis.');
+    }
+    
     // Call the supervisor agent to refine a consensus analysis and provide a trade signal using the tool
     const integrationResult = await integrateAgentAnalyses(agentAnalyses);
 
