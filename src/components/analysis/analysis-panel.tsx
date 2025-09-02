@@ -15,6 +15,7 @@ import { multiAgentAnalysis } from '@/ai/flows/multi-agent-analysis';
 import { saveAnalysis } from '@/services/history';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { useAuth } from '@/hooks/use-auth';
 
 const symbols = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'ADAUSDT'];
 const intervals = ['15m', '1h', '4h', '1d'];
@@ -33,6 +34,7 @@ export default function AnalysisPanel() {
 
   const chartRef = useRef<CandlestickChartRef>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const loadChartData = async () => {
     setIsLoading(true);
@@ -68,6 +70,15 @@ export default function AnalysisPanel() {
       });
       return;
     }
+    
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'You must be logged in to run an analysis.',
+      });
+      return;
+    }
 
     setIsAnalyzing(true);
     setAnalysisResult(null);
@@ -93,7 +104,7 @@ export default function AnalysisPanel() {
         interval,
         mode: mode === 'single' ? 'Single-Agent' : 'Multi-Agent',
         result,
-      });
+      }, user.uid);
       
       toast({
         title: 'Analysis Complete',

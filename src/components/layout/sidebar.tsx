@@ -8,6 +8,7 @@ import {
   Home,
   Settings,
   Bot,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -19,6 +20,7 @@ import {
   SidebarContent,
 } from "@/components/ui/sidebar";
 import { Button } from "../ui/button";
+import { useAuth } from "@/hooks/use-auth";
 
 const links = [
   { href: "/", label: "Home", icon: Home },
@@ -29,6 +31,7 @@ const links = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { signOut } = useAuth();
 
   return (
     <div className="flex h-full flex-col">
@@ -57,7 +60,15 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
-        <div className="hidden text-center text-xs text-muted-foreground group-data-[state=expanded]:block">
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton onClick={signOut} tooltip={{children: 'Sign Out'}}>
+                    <LogOut />
+                    <span>Sign Out</span>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+        <div className="hidden text-center text-xs text-muted-foreground group-data-[state=expanded]:block pt-4">
           <p>CryptoAI ChartMaster</p>
           <p>&copy; 2024. All rights reserved.</p>
         </div>

@@ -25,4 +25,5 @@ export interface HistoryItem extends AnalysisResult {
   symbol: string;
   interval: string;
   mode: 'Single-Agent' | 'Multi-Agent';
+  userId: string;
 }

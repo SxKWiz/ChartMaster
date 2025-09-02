@@ -24,19 +24,23 @@ import type { HistoryItem } from '@/lib/types';
 import { AnalysisResultCard } from '@/components/analysis/analysis-result-card';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function HistoryPage() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [selectedItem, setSelectedItem] = useState<HistoryItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
+    if (!user) return;
+    
     const fetchHistory = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        const historyData = await getHistory();
+        const historyData = await getHistory(user.uid);
         setHistory(historyData);
       } catch (e: any) {
         setError(e.message || 'Failed to fetch analysis history.');
@@ -45,7 +49,15 @@ export default function HistoryPage() {
       }
     };
     fetchHistory();
-  }, []);
+  }, [user]);
+
+  if (!user) {
+    return (
+        <div className="p-4 md:p-6 space-y-6 text-center">
+            <p>Please log in to view your analysis history.</p>
+        </div>
+    )
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-6">

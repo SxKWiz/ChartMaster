@@ -8,6 +8,8 @@ import {
   Sidebar,
   SidebarInset,
 } from '@/components/ui/sidebar';
+import { AuthProvider } from '@/hooks/use-auth';
+import { AuthGate } from '@/components/auth/auth-gate';
 
 export const metadata: Metadata = {
   title: 'CryptoAI ChartMaster',
@@ -31,13 +33,17 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <ThemeProvider defaultTheme="dark">
-          <SidebarProvider>
-            <Sidebar>
-              <AppSidebar />
-            </Sidebar>
-            <SidebarInset>{children}</SidebarInset>
-            <Toaster />
-          </SidebarProvider>
+          <AuthProvider>
+            <AuthGate>
+              <SidebarProvider>
+                <Sidebar>
+                  <AppSidebar />
+                </Sidebar>
+                <SidebarInset>{children}</SidebarInset>
+                <Toaster />
+              </SidebarProvider>
+            </AuthGate>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
