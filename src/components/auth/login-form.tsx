@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle } from 'lucide-react';
 import { Separator } from '../ui/separator';
 
 const auth = getAuth(app);
@@ -19,10 +19,13 @@ export function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('signin');
+  const [isResetting, setIsResetting] = useState(false);
 
   const handleAuth = async (action: 'signIn' | 'signUp') => {
     setError(null);
+    setSuccess(null);
     try {
       if (action === 'signUp') {
         await createUserWithEmailAndPassword(auth, email, password);
@@ -36,6 +39,7 @@ export function LoginForm() {
 
   const handleGoogleSignIn = async () => {
     setError(null);
+    setSuccess(null);
     try {
         await signInWithPopup(auth, googleProvider);
     } catch (e: any) {
@@ -43,11 +47,65 @@ export function LoginForm() {
     }
   }
 
+  const handlePasswordReset = async () => {
+    setError(null);
+    setSuccess(null);
+    if (!email) {
+      setError("Please enter your email address.");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setSuccess("Password reset email sent! Check your inbox.");
+    } catch (e: any) {
+      setError(e.message);
+    }
+  }
+
   const handleTabChange = (value: string) => {
     setActiveTab(value);
     setError(null);
+    setSuccess(null);
     setEmail('');
     setPassword('');
+    setIsResetting(false);
+  }
+
+  if (isResetting) {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background">
+        <Card className="w-[400px]">
+            <CardHeader>
+                <CardTitle>Reset Password</CardTitle>
+                <CardDescription>Enter your email to receive a password reset link.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {error && (
+                    <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Error</AlertTitle>
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                )}
+                {success && (
+                    <Alert variant="default" className="border-green-500 text-green-700 dark:border-green-600 dark:text-green-400 [&>svg]:text-green-500 dark:[&>svg]:text-green-600">
+                        <CheckCircle className="h-4 w-4" />
+                        <AlertTitle>Success</AlertTitle>
+                        <AlertDescription>{success}</AlertDescription>
+                    </Alert>
+                )}
+                <div className="space-y-2">
+                    <Label htmlFor="email-reset">Email</Label>
+                    <Input id="email-reset" type="email" placeholder="m@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+            </CardContent>
+            <CardFooter className="flex flex-col gap-4">
+                <Button className="w-full" onClick={handlePasswordReset}>Send Reset Email</Button>
+                <Button variant="link" size="sm" onClick={() => setIsResetting(false)}>Back to Sign In</Button>
+            </CardFooter>
+        </Card>
+        </div>
+    )
   }
 
   return (
@@ -76,7 +134,12 @@ export function LoginForm() {
                         <Input id="email-signin" type="email" placeholder="m@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="password-signin">Password</Label>
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="password-signin">Password</Label>
+                            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setIsResetting(true)}>
+                                Forgot password?
+                            </Button>
+                        </div>
                         <Input id="password-signin" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
                     </div>
                 </CardContent>
