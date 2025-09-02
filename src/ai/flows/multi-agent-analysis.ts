@@ -27,7 +27,7 @@ const MultiAgentAnalysisInputSchema = z.object({
   chartImageUrl: z
     .string()
     .describe(
-      "A URL of the candlestick chart image, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'." /* Updated description */
+      "A URL of the candlestick chart image, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
     ),
 });
 export type MultiAgentAnalysisInput = z.infer<typeof MultiAgentAnalysisInputSchema>;
@@ -69,10 +69,7 @@ const integrateAgentAnalyses = ai.defineTool(
 // Define the prompt for the individual AI agents
 const agentPrompt = ai.definePrompt({
   name: 'agentPrompt',
-  input: {schema: z.object({
-    ohlcvData: z.string(),
-    chartImageUrl: z.string(),
-  })},
+  input: {schema: MultiAgentAnalysisInputSchema},
   output: {schema: z.string()},
   prompt: `You are an expert crypto trading agent analyzing the following chart data and image to provide a trade signal.
 
@@ -81,7 +78,7 @@ Chart Image: {{media url=chartImageUrl}}
 
 Provide a detailed analysis of the chart and a trade signal including entry price range, take profit levels, and stop loss. Be strict and avoid creativity.
 
-YOUR ANALYSIS:`, /* Updated Prompt */
+YOUR ANALYSIS:`,
 });
 
 // Define the flow for the multi-agent analysis
@@ -95,7 +92,7 @@ const multiAgentAnalysisFlow = ai.defineFlow(
     const stringifiedInput = {
       ...input,
       ohlcvData: JSON.stringify(input.ohlcvData),
-    }
+    };
     
     // Call four AI agents to analyze the chart data
     const agentPromises = [
