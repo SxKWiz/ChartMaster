@@ -9,6 +9,7 @@ import {
   Settings,
   Bot,
   LogOut,
+  UserCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -26,12 +27,16 @@ const links = [
   { href: "/", label: "Home", icon: Home },
   { href: "/analysis", label: "Analysis", icon: BarChartHorizontalBig },
   { href: "/history", label: "History", icon: History },
-  { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+const secondaryLinks = [
+    { href: "/profile", label: "Profile", icon: UserCircle },
+    { href: "/settings", label: "Settings", icon: Settings },
+]
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
 
   return (
     <div className="flex h-full flex-col">
@@ -60,7 +65,24 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
+        <div className="text-sm text-muted-foreground px-4 mb-2 group-data-[state=expanded]:block hidden">
+            {user?.email}
+        </div>
         <SidebarMenu>
+           {secondaryLinks.map((link) => (
+            <SidebarMenuItem key={link.href}>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname === link.href}
+                tooltip={{ children: link.label }}
+              >
+                <Link href={link.href}>
+                  <link.icon />
+                  <span>{link.label}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
             <SidebarMenuItem>
                 <SidebarMenuButton onClick={signOut} tooltip={{children: 'Sign Out'}}>
                     <LogOut />

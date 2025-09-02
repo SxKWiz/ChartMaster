@@ -1,27 +1,8 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, where, deleteDoc, doc, getDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, where, deleteDoc, doc, getDoc, writeBatch } from 'firebase/firestore';
 import type { HistoryItem, AnalysisResult } from '@/lib/types';
-import { getAuth } from 'firebase/auth';
-import { app } from '@/lib/firebase';
-
-// This is a server-side file, but we need to get the auth instance.
-// In a real app, you would get the user ID from the session or a token.
-// For this environment, we'll assume we can get it, but it might be null
-// if this server function is called without an authenticated user context.
-// A more robust solution would involve passing the userId from the client.
-
-async function getUserId() {
-    // This is a simplified way to get the current user on the server.
-    // In a real Next.js app with server components, you'd handle auth differently,
-    // perhaps by passing the user ID from a component that has access to the auth state.
-    // Due to the environment limitations, we cannot use a real session here.
-    // We will proceed assuming writes are for a generic or the first user.
-    // A proper implementation would secure this.
-    return 'default-user'; // Placeholder
-}
-
 
 /**
  * Saves an analysis result to the Firestore database for the current user.
@@ -110,4 +91,28 @@ export async function deleteHistoryItem(historyId: string, userId: string): Prom
         }
         throw new Error('Could not delete history item.');
     }
+}
+
+
+/**
+ * Deletes all data associated with a user from Firestore.
+ * @param userId - The ID of the user whose data should be deleted.
+ */
+export async function deleteUserData(userId: string): Promise<void> {
+    if (!userId) return;
+
+    const batch = writeBatch(db);
+
+    // Delete analysis history
+    const historyQuery = query(collection(db, 'history'), where('userId', '==', userId));
+    const historySnapshot = await getDocs(historyQuery);
+    historySnapshot.forEach(doc => {
+        batch.delete(doc.ref);
+    });
+
+    // Delete user settings
+    const settingsRef = doc(db, 'userSettings', userId);
+    batch.delete(settingsRef);
+    
+    await batch.commit();
 }
