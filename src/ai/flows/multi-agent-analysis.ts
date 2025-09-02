@@ -1,0 +1,129 @@
+'use server';
+
+/**
+ * @fileOverview Implements the multi-agent AI analysis flow for crypto chart analysis.
+ *
+ * - multiAgentAnalysis - The main function to trigger the multi-agent analysis.
+ * - MultiAgentAnalysisInput - The input type for the multiAgentAnalysis function, including OHLCV data.
+ * - MultiAgentAnalysisOutput - The return type for the multiAgentAnalysis function, providing a refined consensus analysis and trade signal.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+// Define the schema for OHLCV data (Open, High, Low, Close, Volume)
+const OhlcvSchema = z.object({
+  open: z.number(),
+  high: z.number(),
+  low: z.number(),
+  close: z.number(),
+  volume: z.number(),
+});
+
+// Define the input schema for the multi-agent analysis, including the OHLCV data
+const MultiAgentAnalysisInputSchema = z.object({
+  ohlcvData: z.array(OhlcvSchema).describe('Array of OHLCV data for the crypto chart.'),
+  chartImageUrl: z
+    .string()
+    .describe(
+      'A URL of the candlestick chart image, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' /* Updated description */
+    ),
+});
+export type MultiAgentAnalysisInput = z.infer<typeof MultiAgentAnalysisInputSchema>;
+
+// Define the output schema for the multi-agent analysis, including the refined analysis and trade signal
+const MultiAgentAnalysisOutputSchema = z.object({
+  consensusAnalysis: z.string().describe('Refined consensus analysis from the supervisor agent.'),
+  tradeSignal: z.object({
+    entryPriceRange: z.string().describe('Entry price range for the trade.'),
+    takeProfitLevels: z.array(z.string()).describe('Array of take profit levels.'),
+    stopLoss: z.string().describe('Stop loss level for the trade.'),
+  }).describe('Trade signal based on the consensus analysis.'),
+});
+export type MultiAgentAnalysisOutput = z.infer<typeof MultiAgentAnalysisOutputSchema>;
+
+// Define the tool to integrate individual agent analyses
+const integrateAgentAnalyses = ai.defineTool(
+  {
+    name: 'integrateAgentAnalyses',
+    description: 'Integrates individual agent analyses to produce a refined consensus analysis and trade signal.',
+    inputSchema: z.array(z.string()).describe('Array of individual agent analyses.'),
+    outputSchema: MultiAgentAnalysisOutputSchema,
+  },
+  async (agentAnalyses) => {
+    // Implement the logic to integrate agent analyses and produce a refined consensus analysis and trade signal
+    // This is a placeholder implementation; replace with actual logic
+    console.log('Integrating agent analyses:', agentAnalyses);
+    return {
+      consensusAnalysis: `Consensus analysis based on ${agentAnalyses.length} agents.`, // Placeholder
+      tradeSignal: {
+        entryPriceRange: 'Placeholder entry price range',
+        takeProfitLevels: ['Placeholder take profit 1', 'Placeholder take profit 2'],
+        stopLoss: 'Placeholder stop loss',
+      },
+    };
+  }
+);
+
+// Define the prompt for the individual AI agents
+const agentPrompt = ai.definePrompt({
+  name: 'agentPrompt',
+  input: {schema: MultiAgentAnalysisInputSchema},
+  output: {schema: z.string()},
+  prompt: `You are an expert crypto trading agent analyzing the following chart data and image to provide a trade signal.
+
+OHLCV Data: {{{ohlcvData}}}
+Chart Image: {{media url=chartImageUrl}}
+
+Provide a detailed analysis of the chart and a trade signal including entry price range, take profit levels, and stop loss. Be strict and avoid creativity.
+
+YOUR ANALYSIS:`, /* Updated Prompt */
+});
+
+// Define the flow for the multi-agent analysis
+const multiAgentAnalysisFlow = ai.defineFlow(
+  {
+    name: 'multiAgentAnalysisFlow',
+    inputSchema: MultiAgentAnalysisInputSchema,
+    outputSchema: MultiAgentAnalysisOutputSchema,
+  },
+  async input => {
+    // Call four AI agents to analyze the chart data
+    const agent1Promise = agentPrompt(input);
+    const agent2Promise = agentPrompt(input);
+    const agent3Promise = agentPrompt(input);
+    const agent4Promise = agentPrompt(input);
+
+    const [agent1, agent2, agent3, agent4] = await Promise.all([
+      agent1Promise,
+      agent2Promise,
+      agent3Promise,
+      agent4Promise,
+    ]);
+
+    // Cross-review the agents' results
+    const agentAnalyses = [
+      agent1.output!,
+      agent2.output!,
+      agent3.output!,
+      agent4.output!,
+    ];
+
+    // Call the supervisor agent to refine a consensus analysis and provide a trade signal using the tool
+    const integrationResult = await integrateAgentAnalyses(agentAnalyses);
+
+    return integrationResult;
+  }
+);
+
+/**
+ * Triggers the multi-agent analysis flow.
+ * @param input - The input for the multi-agent analysis.
+ * @returns A promise that resolves with the refined consensus analysis and trade signal.
+ */
+export async function multiAgentAnalysis(input: MultiAgentAnalysisInput): Promise<MultiAgentAnalysisOutput> {
+  return multiAgentAnalysisFlow(input);
+}
+
+export {MultiAgentAnalysisInputSchema, MultiAgentAnalysisOutputSchema};
+
