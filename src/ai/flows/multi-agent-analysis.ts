@@ -73,7 +73,7 @@ const agentPrompt = ai.definePrompt({
   output: {schema: z.string()},
   prompt: `You are an expert crypto trading agent analyzing the following chart data and image to provide a trade signal.
 
-OHLCV Data: {{{ohlcvData}}}
+OHLCV Data: {{{json ohlcvData}}}
 Chart Image: {{media url=chartImageUrl}}
 
 Provide a detailed analysis of the chart and a trade signal including entry price range, take profit levels, and stop loss. Be strict and avoid creativity.
@@ -89,17 +89,12 @@ const multiAgentAnalysisFlow = ai.defineFlow(
     outputSchema: MultiAgentAnalysisOutputSchema,
   },
   async input => {
-    const stringifiedInput = {
-      ...input,
-      ohlcvData: JSON.stringify(input.ohlcvData),
-    };
-    
     // Call four AI agents to analyze the chart data
     const agentPromises = [
-      agentPrompt(stringifiedInput),
-      agentPrompt(stringifiedInput),
-      agentPrompt(stringifiedInput),
-      agentPrompt(stringifiedInput),
+      agentPrompt(input),
+      agentPrompt(input),
+      agentPrompt(input),
+      agentPrompt(input),
     ];
 
     const agentResults = await Promise.allSettled(agentPromises);
