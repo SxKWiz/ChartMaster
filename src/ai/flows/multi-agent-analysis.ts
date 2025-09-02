@@ -43,29 +43,6 @@ const MultiAgentAnalysisOutputSchema = z.object({
 });
 export type MultiAgentAnalysisOutput = z.infer<typeof MultiAgentAnalysisOutputSchema>;
 
-// Define the tool to integrate individual agent analyses
-const integrateAgentAnalyses = ai.defineTool(
-  {
-    name: 'integrateAgentAnalyses',
-    description: 'Integrates individual agent analyses to produce a refined consensus analysis and trade signal.',
-    inputSchema: z.array(z.string()).describe('Array of individual agent analyses.'),
-    outputSchema: MultiAgentAnalysisOutputSchema,
-  },
-  async (agentAnalyses) => {
-    // Implement the logic to integrate agent analyses and produce a refined consensus analysis and trade signal
-    // This is a placeholder implementation; replace with actual logic
-    console.log('Integrating agent analyses:', agentAnalyses);
-    return {
-      consensusAnalysis: `Consensus analysis based on ${agentAnalyses.length} agents.`, // Placeholder
-      tradeSignal: {
-        entryPriceRange: 'Placeholder entry price range',
-        takeProfitLevels: ['Placeholder take profit 1', 'Placeholder take profit 2'],
-        stopLoss: 'Placeholder stop loss',
-      },
-    };
-  }
-);
-
 // Define the prompt for the individual AI agents
 const agentPrompt = ai.definePrompt({
   name: 'agentPrompt',
@@ -80,6 +57,24 @@ Provide a detailed analysis of the chart and a trade signal including entry pric
 
 YOUR ANALYSIS:`,
 });
+
+// Define the prompt for the supervisor agent
+const supervisorPrompt = ai.definePrompt({
+  name: 'supervisorPrompt',
+  input: { schema: z.object({ analyses: z.array(z.string()) }) },
+  output: { schema: MultiAgentAnalysisOutputSchema },
+  prompt: `You are a supervisor AI agent. You have received analyses from multiple expert trading agents.
+Your task is to review these analyses, synthesize them, and produce a single, refined consensus analysis and a final trade signal.
+
+Here are the analyses from the agents:
+{{#each analyses}}
+- Agent Analysis: {{{this}}}
+{{/each}}
+
+Based on all the provided analyses, generate a final consensus and trade signal.
+`,
+});
+
 
 // Define the flow for the multi-agent analysis
 const multiAgentAnalysisFlow = ai.defineFlow(
@@ -101,18 +96,23 @@ const multiAgentAnalysisFlow = ai.defineFlow(
 
     // Filter out rejected promises and extract the valid string outputs
     const agentAnalyses = agentResults
-      .filter((result): result is PromiseFulfilledResult<{ output: string | null }> => result.status === 'fulfilled')
+      .filter((result): result is PromiseFulfilledResult<{ output: string | null }> => result.status === 'fulfilled' && result.value.output !== null)
       .map(result => result.value.output)
       .filter((output): output is string => typeof output === 'string');
       
     if (agentAnalyses.length === 0) {
+      console.error("All agent analyses failed or returned null.", agentResults);
       throw new Error('All AI agents failed to provide a valid analysis.');
     }
     
-    // Call the supervisor agent to refine a consensus analysis and provide a trade signal using the tool
-    const integrationResult = await integrateAgentAnalyses(agentAnalyses);
+    // Call the supervisor agent to refine a consensus analysis
+    const supervisorResult = await supervisorPrompt({ analyses: agentAnalyses });
+    
+    if (!supervisorResult.output) {
+        throw new Error('Supervisor agent failed to produce a valid output.');
+    }
 
-    return integrationResult;
+    return supervisorResult.output;
   }
 );
 
