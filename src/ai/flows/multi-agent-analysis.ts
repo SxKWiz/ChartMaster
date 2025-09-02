@@ -124,6 +124,3 @@ const multiAgentAnalysisFlow = ai.defineFlow(
 export async function multiAgentAnalysis(input: MultiAgentAnalysisInput): Promise<MultiAgentAnalysisOutput> {
   return multiAgentAnalysisFlow(input);
 }
-
-export {MultiAgentAnalysisInputSchema, MultiAgentAnalysisOutputSchema};
-
