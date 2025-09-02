@@ -1,3 +1,5 @@
+import { Timestamp } from "firebase/firestore";
+
 export interface OhlcvData {
   time: number;
   open: number;
@@ -19,7 +21,7 @@ export interface AnalysisResult {
 
 export interface HistoryItem extends AnalysisResult {
   id: string;
-  date: string;
+  date: string | Timestamp;
   symbol: string;
   interval: string;
   mode: 'Single-Agent' | 'Multi-Agent';

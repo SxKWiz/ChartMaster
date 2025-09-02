@@ -12,6 +12,7 @@ import { fetchBinanceKlines } from '@/lib/binance';
 import type { OhlcvData, AnalysisResult } from '@/lib/types';
 import { analyzeChart } from '@/ai/flows/single-agent-analysis';
 import { multiAgentAnalysis } from '@/ai/flows/multi-agent-analysis';
+import { saveAnalysis } from '@/services/history';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
@@ -85,6 +86,20 @@ export default function AnalysisPanel() {
         });
       }
       setAnalysisResult(result);
+      
+      // Save the analysis to Firestore
+      await saveAnalysis({
+        symbol,
+        interval,
+        mode: mode === 'single' ? 'Single-Agent' : 'Multi-Agent',
+        result,
+      });
+      
+      toast({
+        title: 'Analysis Complete',
+        description: 'The analysis has been saved to your history.',
+      });
+
     } catch (e: any) {
       console.error('Analysis failed:', e);
       setError('An error occurred during AI analysis. Please try again.');
