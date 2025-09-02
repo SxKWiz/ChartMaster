@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, where, deleteDoc, doc, getDoc, writeBatch } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, where, deleteDoc, doc, getDoc, writeBatch, limit, startAfter, DocumentSnapshot } from 'firebase/firestore';
 import type { HistoryItem, AnalysisResult } from '@/lib/types';
 
 /**
@@ -32,20 +32,34 @@ export async function saveAnalysis(analysisData: {
 }
 
 /**
- * Fetches all analysis history items from Firestore for a specific user, ordered by date.
- * @returns A promise that resolves with an array of history items.
+ * Fetches analysis history items from Firestore for a specific user, with pagination.
+ * @param userId - The ID of the user.
+ * @param pageLimit - The number of items to fetch per page.
+ * @param lastVisible - The last document snapshot from the previous fetch to use for pagination.
+ * @returns A promise that resolves with an object containing history items and the last visible document.
  */
-export async function getHistory(userId: string): Promise<HistoryItem[]> {
+export async function getHistory(
+    userId: string, 
+    pageLimit: number, 
+    lastVisible: DocumentSnapshot | null = null
+): Promise<{ history: HistoryItem[], lastVisible: DocumentSnapshot | null }> {
     if (!userId) {
         console.log("No user ID provided, skipping history fetch.");
-        return [];
+        return { history: [], lastVisible: null };
     }
     try {
-        const q = query(
-            collection(db, 'history'), 
+        const constraints = [
             where('userId', '==', userId), 
-            orderBy('date', 'desc')
-        );
+            orderBy('date', 'desc'),
+            limit(pageLimit)
+        ];
+
+        if (lastVisible) {
+            constraints.push(startAfter(lastVisible));
+        }
+        
+        const q = query(collection(db, 'history'), ...constraints);
+
         const querySnapshot = await getDocs(q);
         const history: HistoryItem[] = [];
         querySnapshot.forEach((doc) => {
@@ -56,9 +70,16 @@ export async function getHistory(userId: string): Promise<HistoryItem[]> {
                 date: (data.date as Timestamp).toDate().toISOString(),
             } as HistoryItem);
         });
-        return history;
-    } catch (error) {
+
+        const newLastVisible = querySnapshot.docs[querySnapshot.docs.length - 1] || null;
+
+        return { history, lastVisible: newLastVisible };
+    } catch (error: any) {
         console.error('Error fetching history from Firestore:', error);
+        // It's very likely a missing index. Provide a helpful error message.
+        if (error.code === 'failed-precondition') {
+             throw new Error('Could not fetch analysis history. This usually means a database index is missing. Please check your Firestore index configuration.');
+        }
         throw new Error('Could not fetch analysis history.');
     }
 }

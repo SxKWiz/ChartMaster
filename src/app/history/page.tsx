@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Table,
   TableBody,
@@ -26,7 +26,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { getHistory, deleteHistoryItem } from '@/services/history';
@@ -36,6 +36,9 @@ import { Loader2, AlertCircle, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
+import { type DocumentSnapshot } from 'firebase/firestore';
+
+const PAGE_SIZE = 10;
 
 export default function HistoryPage() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -47,27 +50,52 @@ export default function HistoryPage() {
   const { user } = useAuth();
   const { toast } = useToast();
 
-  useEffect(() => {
+  const [lastVisible, setLastVisible] = useState<DocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  const fetchHistory = useCallback(async () => {
     if (!user) {
       setIsLoading(false);
       setHistory([]);
       return;
     }
     
-    const fetchHistory = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const historyData = await getHistory(user.uid);
-        setHistory(historyData);
-      } catch (e: any) {
-        setError(e.message || 'Failed to fetch analysis history.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    setIsLoading(true);
+    setError(null);
+    try {
+      const { history: historyData, lastVisible: newLastVisible } = await getHistory(user.uid, PAGE_SIZE);
+      setHistory(historyData);
+      setLastVisible(newLastVisible);
+      setHasMore(historyData.length === PAGE_SIZE);
+    } catch (e: any) {
+      setError(e.message || 'Failed to fetch analysis history.');
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user, toast]);
+
+  useEffect(() => {
     fetchHistory();
-  }, [user]);
+  }, [fetchHistory]);
+
+  const fetchMoreHistory = async () => {
+    if (!user || !lastVisible || !hasMore) return;
+    
+    setIsLoadingMore(true);
+    try {
+      const { history: newHistoryData, lastVisible: newLastVisible } = await getHistory(user.uid, PAGE_SIZE, lastVisible);
+      setHistory(prevHistory => [...prevHistory, ...newHistoryData]);
+      setLastVisible(newLastVisible);
+      setHasMore(newHistoryData.length === PAGE_SIZE);
+    } catch (e: any) {
+        setError(e.message || 'Failed to fetch more analysis history.');
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+        setIsLoadingMore(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (!itemToDelete || !user) return;
@@ -182,6 +210,14 @@ export default function HistoryPage() {
             </Table>
           )}
         </CardContent>
+         {hasMore && !isLoading && !error && (
+            <CardFooter className="py-4 justify-center">
+                <Button onClick={fetchMoreHistory} disabled={isLoadingMore}>
+                    {isLoadingMore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Load More
+                </Button>
+            </CardFooter>
+        )}
       </Card>
 
       <Dialog open={!!selectedItem} onOpenChange={(open) => !open && setSelectedItem(null)}>
