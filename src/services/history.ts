@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, where, deleteDoc, doc, getDoc } from 'firebase/firestore';
 import type { HistoryItem, AnalysisResult } from '@/lib/types';
 import { getAuth } from 'firebase/auth';
 import { app } from '@/lib/firebase';
@@ -79,5 +79,35 @@ export async function getHistory(userId: string): Promise<HistoryItem[]> {
     } catch (error) {
         console.error('Error fetching history from Firestore:', error);
         throw new Error('Could not fetch analysis history.');
+    }
+}
+
+
+/**
+ * Deletes a specific history item from Firestore.
+ * @param historyId - The ID of the history item to delete.
+ * @param userId - The ID of the user requesting the deletion.
+ */
+export async function deleteHistoryItem(historyId: string, userId: string): Promise<void> {
+    try {
+        const docRef = doc(db, 'history', historyId);
+        const docSnap = await getDoc(docRef);
+
+        if (!docSnap.exists()) {
+            throw new Error('History item not found.');
+        }
+
+        if (docSnap.data().userId !== userId) {
+            throw new Error('You are not authorized to delete this item.');
+        }
+
+        await deleteDoc(docRef);
+    } catch (error) {
+        console.error('Error deleting history item from Firestore:', error);
+        // Re-throw specific errors or a generic one
+        if (error instanceof Error) {
+            throw error;
+        }
+        throw new Error('Could not delete history item.');
     }
 }
