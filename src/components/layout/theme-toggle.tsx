@@ -4,9 +4,14 @@ import { useTheme } from './theme-provider';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Sun, Moon } from 'lucide-react';
+import { Skeleton } from '../ui/skeleton';
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, isThemeLoading } = useTheme();
+
+  if (isThemeLoading) {
+    return <Skeleton className="h-6 w-11 rounded-full" />
+  }
 
   return (
     <div className="flex items-center space-x-2">

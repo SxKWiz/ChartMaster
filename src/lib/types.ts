@@ -27,3 +27,7 @@ export interface HistoryItem extends AnalysisResult {
   mode: 'Single-Agent' | 'Multi-Agent';
   userId: string;
 }
+
+export interface UserSettings {
+    theme: 'light' | 'dark';
+}
