@@ -19,6 +19,7 @@ export function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('signin');
 
   const handleAuth = async (action: 'signIn' | 'signUp') => {
     setError(null);
@@ -42,9 +43,16 @@ export function LoginForm() {
     }
   }
 
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    setError(null);
+    setEmail('');
+    setPassword('');
+  }
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
-      <Tabs defaultValue="signin" className="w-[400px]">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-[400px]">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="signin">Sign In</TabsTrigger>
           <TabsTrigger value="signup">Sign Up</TabsTrigger>

@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { getHistory } from '@/services/history';
@@ -34,7 +34,12 @@ export default function HistoryPage() {
   const { user } = useAuth();
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      // If user is not logged in, no need to fetch, just stop loading.
+      setIsLoading(false);
+      setHistory([]); // Clear any previous history
+      return;
+    }
     
     const fetchHistory = async () => {
       setIsLoading(true);
@@ -51,10 +56,18 @@ export default function HistoryPage() {
     fetchHistory();
   }, [user]);
 
-  if (!user) {
+  if (!user && !isLoading) {
     return (
-        <div className="p-4 md:p-6 space-y-6 text-center">
-            <p>Please log in to view your analysis history.</p>
+        <div className="p-4 md:p-6 space-y-6">
+            <header>
+                <h1 className="text-3xl font-bold tracking-tight">Analysis History</h1>
+                <p className="text-muted-foreground">
+                Review past AI-generated trade signals and analyses.
+                </p>
+            </header>
+            <Card className="flex items-center justify-center p-8">
+                <p className="text-muted-foreground">Please log in to view your analysis history.</p>
+            </Card>
         </div>
     )
   }

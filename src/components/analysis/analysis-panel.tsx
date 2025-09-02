@@ -61,21 +61,21 @@ export default function AnalysisPanel() {
   }, [symbol, interval]);
 
   const handleAnalyze = async () => {
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'You must be logged in to run an analysis.',
+      });
+      return;
+    }
+
     const chartImage = chartRef.current?.takeScreenshot();
     if (!chartImage) {
       toast({
         variant: 'destructive',
         title: 'Error',
         description: 'Could not capture chart image.',
-      });
-      return;
-    }
-    
-    if (!user) {
-      toast({
-        variant: 'destructive',
-        title: 'Authentication Error',
-        description: 'You must be logged in to run an analysis.',
       });
       return;
     }
