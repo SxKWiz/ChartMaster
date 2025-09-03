@@ -32,6 +32,17 @@ const MultiAgentAnalysisInputSchema = z.object({
 });
 export type MultiAgentAnalysisInput = z.infer<typeof MultiAgentAnalysisInputSchema>;
 
+// Define the output schema for individual agents
+const AgentAnalysisOutputSchema = z.object({
+  analysisSummary: z.string().describe('A summary of the chart analysis.'),
+  tradeSignal: z.object({
+    entryPriceRange: z.string().describe('The entry price range for the trade.'),
+    takeProfit: z.string().describe('The take profit price for the trade.'),
+    stopLoss: z.string().describe('The stop loss price for the trade.'),
+  }).describe('Trade signal details including entry, take profit, and stop loss.'),
+});
+export type AgentAnalysisOutput = z.infer<typeof AgentAnalysisOutputSchema>;
+
 // Define the output schema for the multi-agent analysis, including the refined analysis and trade signal
 const MultiAgentAnalysisOutputSchema = z.object({
   consensusAnalysis: z.string().describe('Refined consensus analysis from the supervisor agent.'),
@@ -47,31 +58,59 @@ export type MultiAgentAnalysisOutput = z.infer<typeof MultiAgentAnalysisOutputSc
 const agentPrompt = ai.definePrompt({
   name: 'agentPrompt',
   input: {schema: MultiAgentAnalysisInputSchema},
-  output: {schema: z.string()},
-  prompt: `You are an expert crypto trading agent analyzing the following chart data and image to provide a trade signal.
+  output: {schema: AgentAnalysisOutputSchema},
+  prompt: `You are an expert cryptocurrency trader providing analysis and trade signals.
 
-OHLCV Data: {{{json ohlcvData}}}
+Analyze the provided candlestick chart image and OHLCV data to provide a summary analysis and a trade signal.
+
+The trade signal should include:
+- entry price range
+- take profit price
+- stop loss price
+
+Be very strict with the analysis and trade signal. Do not be creative. Focus on providing accurate and precise information.
+
 Chart Image: {{media url=chartImageUrl}}
+OHLCV Data: {{{json ohlcvData}}}
 
-Provide a detailed analysis of the chart and a trade signal including entry price range, take profit levels, and stop loss. Be strict and avoid creativity.
-
-YOUR ANALYSIS:`,
+Analysis Summary:
+Trade Signal:`,
+  config: {
+    safetySettings: [
+      {
+        category: 'HARM_CATEGORY_HATE_SPEECH',
+        threshold: 'BLOCK_ONLY_HIGH',
+      },
+      {
+        category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+        threshold: 'BLOCK_NONE',
+      },
+      {
+        category: 'HARM_CATEGORY_HARASSMENT',
+        threshold: 'BLOCK_MEDIUM_AND_ABOVE',
+      },
+      {
+        category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+        threshold: 'BLOCK_LOW_AND_ABOVE',
+      },
+    ],
+  },
 });
 
 // Define the prompt for the supervisor agent
 const supervisorPrompt = ai.definePrompt({
   name: 'supervisorPrompt',
-  input: { schema: z.object({ analyses: z.array(z.string()) }) },
+  input: { schema: z.object({ analyses: z.array(AgentAnalysisOutputSchema) }) },
   output: { schema: MultiAgentAnalysisOutputSchema },
   prompt: `You are a supervisor AI agent. You have received analyses from multiple expert trading agents.
 Your task is to review these analyses, synthesize them, and produce a single, refined consensus analysis and a final trade signal.
 
 Here are the analyses from the agents:
 {{#each analyses}}
-- Agent Analysis: {{{this}}}
+- Agent Analysis: {{{json this}}}
 {{/each}}
 
-Based on all the provided analyses, generate a final consensus and trade signal.
+Based on all the provided analyses, generate a final consensus analysis and trade signal with multiple take profit levels.
 `,
 });
 
@@ -94,17 +133,23 @@ const multiAgentAnalysisFlow = ai.defineFlow(
 
     const agentResults = await Promise.allSettled(agentPromises);
 
-    // Filter out rejected promises and extract the valid string outputs
+    // Filter out rejected promises and extract the valid structured outputs
     const agentAnalyses = agentResults
-      .filter((result): result is PromiseFulfilledResult<{ output: string | null }> => result.status === 'fulfilled' && result.value.output !== null)
-      .map(result => result.value.output)
-      .filter((output): output is string => typeof output === 'string');
-      
+      .filter((result): result is PromiseFulfilledResult<{ output: AgentAnalysisOutput }> =>
+        result.status === 'fulfilled' &&
+        result.value !== null &&
+        result.value.output !== null &&
+        typeof result.value.output === 'object' &&
+        result.value.output.analysisSummary &&
+        result.value.output.tradeSignal
+      )
+      .map(result => result.value.output);
+
     if (agentAnalyses.length === 0) {
       console.error("All agent analyses failed or returned null.", agentResults);
       throw new Error('All AI agents failed to provide a valid analysis.');
     }
-    
+
     // Call the supervisor agent to refine a consensus analysis
     const supervisorResult = await supervisorPrompt({ analyses: agentAnalyses });
     

@@ -91,10 +91,15 @@ export default function AnalysisPanel() {
           chartImage: chartImage,
         });
       } else {
-        result = await multiAgentAnalysis({
+        const multiResult = await multiAgentAnalysis({
           ohlcvData: chartData,
           chartImageUrl: chartImage,
         });
+        // Transform multi-agent result to match AnalysisResult interface
+        result = {
+          analysisSummary: multiResult.consensusAnalysis,
+          tradeSignal: multiResult.tradeSignal,
+        };
       }
       setAnalysisResult(result);
       
